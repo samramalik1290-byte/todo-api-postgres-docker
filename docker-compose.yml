@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    container_name: tasks_postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      # Named volume — this is what makes task data survive container
+      # restarts and rebuilds. Docker stores it outside the container's
+      # own filesystem.
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: tasks_api
+    restart: unless-stopped
+    env_file:
+      - .env
+    depends_on:
+      db:
+        # Waits for Postgres to actually be ready to accept connections
+        # (not just "started"), before starting the app container.
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+volumes:
+  postgres_data:
